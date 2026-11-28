@@ -435,3 +435,14 @@ def test_generate_matrix_indexed_assignment_variables():
     generator = Generator()
     output = generator.generate(program)
     assert "A[(i) - 1, (j) - 1] = 5.0" in output
+
+def test_generate_matrix_indexed_assignment_mixed_indices():
+    source = """
+    matrix<2,2> A;
+    int i = 1;
+    A[i, 1] = 6.0;
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    assert "A[(i) - 1, (1) - 1] = 6.0" in output
