@@ -458,3 +458,35 @@ def test_generate_matrix_expression_transpose():
     generator = Generator()
     output = generator.generate_expression(node)
     assert output == "((A + B)).T"
+
+def test_generate_matrix_multiplication():
+    source = """
+    matrix<2,3> A;
+    matrix<3,2> B;
+    matrix<2,2> C = A * B;
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    assert "C = ((A @ B)).copy()" in output
+
+def test_generate_matrix_multiplication_scalar():
+    source = """
+    matrix<2,2> A;
+    matrix<2,2> B = A * 2;
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    assert "B = ((A * 2)).copy()" in output
+
+def test_generate_matrix_addition():
+    source = """
+    matrix<2,2> A;
+    matrix<2,2> B;
+    matrix<2,2> C = A + B;
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    assert "C = ((A + B)).copy()" in output
