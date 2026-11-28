@@ -46,6 +46,8 @@ class Generator:
             return self.generate_matrix_access(expression)
         elif isinstance(expression, nodes.TransposeExpr):
             return self.generate_transpose(expression)
+        elif isinstance(expression, nodes.CallExpr):
+            return self.generate_call(expression)
 
     def emit_line(self, code):
         self.output += ["\t" * self.indent_level + code]
