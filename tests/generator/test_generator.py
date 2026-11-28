@@ -490,3 +490,63 @@ def test_generate_matrix_addition():
     generator = Generator()
     output = generator.generate(program)
     assert "C = ((A + B)).copy()" in output
+
+def test_generate_rows():
+    source = """
+    matrix<2,3> A;
+    int r = rows(A);
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    assert "r = (A).shape[0]" in output
+
+def test_generate_columns():
+    source = """
+    matrix<2,3> A;
+    int c = cols(A);
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    assert "c = (A).shape[1]" in output
+
+def test_generate_determinant():
+    source = """
+    matrix<2,2> A;
+    float d = determinant(A);
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    assert "d = np.linalg.det(A)" in output
+
+def test_generate_inverse():
+    source = """
+    matrix<2,2> A;
+    matrix<2,2> I = inverse(A);
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    assert "I = (np.linalg.inv(A)).copy()" in output
+
+def test_generate_toFloat():
+    source = """
+    int A  = 6;
+    float F = toFloat(A);
+    """
+    generator = Generator()
+    program = Parser(lexer(source)).parse_program()
+    output = generator.generate(program)
+    assert "F = float(A)" in output
+
+def test_generate_toInt():
+    source = """
+    float A = 6.0;
+    int I = toInt(A);
+    """
+    generator = Generator()
+    program = Parser(lexer(source)).parse_program()
+    output = generator.generate(program)
+    assert "I = int(A)"
