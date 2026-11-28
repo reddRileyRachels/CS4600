@@ -413,3 +413,25 @@ def test_generate_matrix_access_variable_indices():
     generator = Generator()
     output = generator.generate_expression(node)
     assert output == "A[(i) - 1, (j) - 1]"
+
+def test_generate_matrix_indexed_assignment_literals():
+    source = """
+    matrix<2,2> A;
+    A[1,2] = 5.0;
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    assert "A[(1) - 1, (2) - 1] = 5.0" in output
+
+def test_generate_matrix_indexed_assignment_variables():
+    source = """
+    matrix<2,2> A;
+    int i = 1;
+    int j = 2;
+    A[i, j] = 5.0;
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    assert "A[(i) - 1, (j) - 1] = 5.0" in output
