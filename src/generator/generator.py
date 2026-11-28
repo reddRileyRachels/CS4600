@@ -162,11 +162,15 @@ class Generator:
         left = self.generate_expression(node.left_operand)
         operator = node.operator
         right = self.generate_expression(node.right_operand)
+        left_type = self.get_expression_type(node.left_operand)
+        right_type = self.get_expression_type(node.right_operand)
 
+        # matrix multiplication
+        if operator == "*" and isinstance(left_type, MatrixType) and isinstance(right_type, MatrixType):
+            return f"({left} @ {right})"
+
+        # integer division
         if operator == "/":
-            left_type = self.get_expression_type(node.left_operand)
-            right_type = self.get_expression_type(node.right_operand)
-
             if left_type == "int" and right_type == "int":
                 return f"((abs({left}) // abs({right})) * (1 if ({left}) * ({right}) >= 0 else -1))"
 
@@ -188,6 +192,20 @@ class Generator:
         elif isinstance(expression, nodes.VariableExpr):
             return self.variable_types.get(expression.identifier)
 
+        elif isinstance(expression, nodes.MatrixLiteralExpr):
+            return MatrixType(
+                len(expression.rows),
+                len(expression.rows[0])
+            )
+
+        elif isinstance(expression, nodes.MatrixAccessExpr):
+            return "float"
+
+        elif isinstance(expression, nodes.TransposeExpr):
+            operand_type = self.get_expression_type(expression.operand)
+            if isinstance(operand_type, MatrixType):
+                return MatrixType(operand_type.cols, operand_type.rows)
+
         elif isinstance(expression, nodes.UnaryExpr):
             return self.get_expression_type(expression.operand)
 
@@ -195,6 +213,17 @@ class Generator:
             left_type = self.get_expression_type(expression.left_operand)
             right_type = self.get_expression_type(expression.right_operand)
 
+            # matrix operations
+            if isinstance(left_type, MatrixType):
+                if isinstance(right_type, MatrixType):
+                    if expression.operator in ("+", "-"):
+                        return MatrixType(left_type.rows, left_type.cols)
+                    elif expression.operator == "*":
+                        return MatrixType(left_type.rows, right_type.cols)
+                elif expression.operator in ("*", "/"):
+                    return MatrixType(left_type.rows, left_type.cols)
+
+            # scalar operations
             if expression.operator == "/":
                 if left_type == "int" and right_type == "int":
                     return "int"
