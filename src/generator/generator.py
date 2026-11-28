@@ -44,6 +44,8 @@ class Generator:
             return self.generate_matrix_literal(expression)
         elif isinstance(expression, nodes.MatrixAccessExpr):
             return self.generate_matrix_access(expression)
+        elif isinstance(expression, nodes.TransposeExpr):
+            return self.generate_transpose(expression)
 
     def emit_line(self, code):
         self.output += ["\t" * self.indent_level + code]
@@ -221,3 +223,7 @@ class Generator:
         row = self.generate_expression(node.row_index)
         column = self.generate_expression(node.column_index)
         return f"{matrix}[({row}) - 1, ({column}) - 1]"
+
+    def generate_transpose(self, node):
+        operand = self.generate_expression(node.operand)
+        return f"({operand}).T"

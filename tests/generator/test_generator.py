@@ -446,7 +446,3 @@ def test_generate_matrix_indexed_assignment_mixed_indices():
     generator = Generator()
     output = generator.generate(program)
     assert "A[(i) - 1, (1) - 1] = 6.0" in output
-
-def generate_transpose(self, node):
-    operand = self.generate_expression(node.operand)
-    return f"({operand}).T"
