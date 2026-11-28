@@ -256,3 +256,25 @@ class Generator:
     def generate_transpose(self, node):
         operand = self.generate_expression(node.operand)
         return f"({operand}).T"
+
+    def generate_call(self, node):
+        function_name = node.function_name
+        arguments = [
+            self.generate_expression(argument)
+            for argument in (node.arguments or [])
+        ]
+        argument = arguments[0]
+        if function_name == "rows":
+            return f"({argument}).shape[0]"
+        elif function_name == "cols":
+            return f"({argument}).shape[1]"
+        elif function_name == "determinant":
+            return f"np.linalg.det({argument})"
+        elif function_name == "inverse":
+            return f"np.linalg.inv({argument})"
+        elif function_name == "toFloat":
+            return f"float({argument})"
+        elif function_name == "toInt":
+            return f"int({argument})"
+        else:
+            raise ValueError(f"Unknown function: {function_name}")
