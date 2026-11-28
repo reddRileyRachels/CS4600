@@ -75,10 +75,13 @@ class Generator:
         target = node.target
         value = self.generate_expression(node.value)
 
-        if isinstance(target, str) and isinstance(
+        if isinstance(target, nodes.MatrixAccessExpr):
+            target = self.generate_matrix_access(target)
+
+        elif isinstance(target, str) and isinstance(
             self.variable_types.get(target), MatrixType
         ):
-            value = (f"({value}).copy()")
+            value = (f"({value}).copy()")            
 
         self.emit_line(f"{target} = {value}")
 
