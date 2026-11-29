@@ -208,6 +208,16 @@ class Generator:
             if isinstance(operand_type, MatrixType):
                 return MatrixType(operand_type.cols, operand_type.rows)
 
+        elif isinstance(expression, nodes.CallExpr):
+            argument_type = self.get_expression_type(expression.arguments[0])
+            if expression.function_name in ("rows", "cols", "toInt"):
+                return "int"
+            elif expression.function_name in ("determinant", "toFloat"):
+                return "float"
+            elif expression.function_name == "inverse":
+                if isinstance(argument_type, MatrixType):
+                    return MatrixType(argument_type.rows, argument_type.cols)
+
         elif isinstance(expression, nodes.UnaryExpr):
             return self.get_expression_type(expression.operand)
 

@@ -550,3 +550,4 @@ def test_generate_toInt():
     program = Parser(lexer(source)).parse_program()
     output = generator.generate(program)
     assert "I = int(A)"
+
