@@ -551,3 +551,13 @@ def test_generate_toInt():
     output = generator.generate(program)
     assert "I = int(A)"
 
+def test_generate_inverse_matrix_multiplication():
+    source = """
+    matrix<2,2> A;
+    matrix<2,2> B;
+    matrix<2,2> C = inverse(A) * B;
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    assert "C = ((np.linalg.inv(A) @ B)).copy()" in output
