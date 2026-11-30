@@ -12,13 +12,22 @@ class Generator:
         self.indent_level = 0
         self.variable_types = {}
         self.uses_matrix_indexing = False
+        self.uses_inverse = False
 
         for statement in program.statements:
             self.generate_statement(statement)
 
+        body = self.output
+        self.output = [
+            "import numpy as np",
+            ""
+        ]
+
         # validates both indices of matrix input
         if self.uses_matrix_indexing:
             helpers = [
+                "import numpy as np",
+                ""
                 "def _matlang_check_index(matrix, row, column, line):",
                 "    if not (1 <= row <= matrix.shape[0]) or not (1 <= column <= matrix.shape[1]):",
                 '        print(f"Runtime Error on line {line}: Matrix index out of bounds.")',
@@ -33,9 +42,18 @@ class Generator:
                 "    matrix[row - 1, column - 1] = value",
                 ""
             ]
-            self.output = helpers + self.output
-
-        
+            self.output.extend(helpers)
+        if self.uses_inverse == True:
+            inverse_helper = [
+                "def _matlang_inverse(matrix, line):",
+                "    try:",
+                "        return np.linalg.inv(matrix)",
+                "    except np.linalg.LinAlgError:",
+                '        print(f"Runtime Error on line {line}: Matrix is singular and cannot be inverted.")',
+                "        raise SystemExit(1)",
+            ]
+            self.output.extend(inverse_helper)
+        self.output.extend(body)
 
         return "\n".join(self.output)
 
@@ -315,7 +333,8 @@ class Generator:
         elif function_name == "determinant":
             return f"np.linalg.det({argument})"
         elif function_name == "inverse":
-            return f"np.linalg.inv({argument})"
+            self.uses_inverse = True
+            return f"_matlang_inverse({argument}, {node.line})"
         elif function_name == "toFloat":
             return f"float({argument})"
         elif function_name == "toInt":

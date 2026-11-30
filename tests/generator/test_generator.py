@@ -215,7 +215,7 @@ def test_generate_program():
         nodes.PrintStmt(1, [variable("x")])
     ])
     result = generator.generate(program)
-    assert result == 'x = 5\nprint(x, sep="")'
+    assert 'x = 5\nprint(x, sep="")' in result
 
 def test_generate_print_string():
     generator = Generator()
@@ -282,7 +282,7 @@ def test_generate_resets_state():
     ])
     result = generator.generate(second_program)
 
-    assert result == 'print(10, sep="")'
+    assert 'print(10, sep="")' in result
     assert generator.variable_types == {}
     assert generator.indent_level == 0
 
@@ -347,14 +347,14 @@ def test_uninitialized_variable_generates_none():
     program = Parser(lexer(source)).parse_program()
     generator = Generator()
     output = generator.generate(program)
-    assert output == "x = None"
+    assert "x = None" in output
 
 def test_uninitialized_matrix_generates_none():
     source = "matrix<2,2> A;"
     program = Parser(lexer(source)).parse_program()
     generator = Generator()
     output = generator.generate(program)
-    assert output == "A = None"
+    assert "A = None" in output
 
 def test_matrix_declaration_copy_binary_expression():
     source = """
@@ -398,9 +398,9 @@ def test_generate_matrix_declaration_literal_initializer():
     program = Parser(lexer(source)).parse_program()
     generator = Generator()
     output = generator.generate(program)
-    assert output == (
+    assert (
         "A = (np.array([[1, 2], [3, 4]], dtype=float)).copy()"
-    )
+    ) in output
 
 def test_generate_matrix_access_literal_indices():
     node = expr("A[1, 2]")
@@ -486,6 +486,26 @@ def test_generate_matrix_multiplication_scalar():
     output = generator.generate(program)
     assert "B = ((A * 2)).copy()" in output
 
+def test_generate_matrix_division_scalar():
+    source = """
+    matrix<2,2> A = [2,4;6,8];
+    matrix<2,2> B = A / 2;
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    assert "B = ((A / 2)).copy()" in output
+
+def test_generate_matrix_unary_negation():
+    source = """
+    matrix<2,2> A = [1,2;3,4];
+    matrix<2,2> B = -A;
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    assert "B = (-A).copy()" in output
+
 def test_generate_matrix_addition():
     source = """
     matrix<2,2> A;
@@ -496,6 +516,17 @@ def test_generate_matrix_addition():
     generator = Generator()
     output = generator.generate(program)
     assert "C = ((A + B)).copy()" in output
+
+def test_generate_matrix_subtraction():
+    source = """
+    matrix<2,2> A = [1,2;3,4];
+    matrix<2,2> B = [5,6;7,8];
+    matrix<2,2> C = A - B;
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    assert "C = ((A - B)).copy()" in output
 
 def test_generate_rows():
     source = """
@@ -535,7 +566,7 @@ def test_generate_inverse():
     program = Parser(lexer(source)).parse_program()
     generator = Generator()
     output = generator.generate(program)
-    assert "I = (np.linalg.inv(A)).copy()" in output
+    assert "_matlang_inverse(A, 3)" in output
 
 def test_generate_toFloat():
     source = """
@@ -555,7 +586,7 @@ def test_generate_toInt():
     generator = Generator()
     program = Parser(lexer(source)).parse_program()
     output = generator.generate(program)
-    assert "I = int(A)"
+    assert "I = int(A)" in output
 
 def test_generate_inverse_matrix_multiplication():
     source = """
@@ -566,7 +597,7 @@ def test_generate_inverse_matrix_multiplication():
     program = Parser(lexer(source)).parse_program()
     generator = Generator()
     output = generator.generate(program)
-    assert "C = ((np.linalg.inv(A) @ B)).copy()" in output
+    assert "_matlang_inverse(A, 4)" in output
 
 def test_generate_matrix_access_uses_runtime_check():
     source = """
@@ -580,7 +611,7 @@ def test_generate_matrix_access_uses_runtime_check():
 
 def test_generate_matrix_assignment_uses_runtime_check():
     source = """
-    matrix<2,2> A;
+    matrix<2,2> A = [1,2;3,4];
     float x = 6.0;
     A[1,2] = x;
     """
@@ -590,3 +621,97 @@ def test_generate_matrix_assignment_uses_runtime_check():
     assignment = program.statements[2]
     line = assignment.target.line
     assert f"_matlang_set(A, 1, 2, x, {line})" in output
+    namespace = {}
+    exec(output, namespace)
+    assert namespace["A"][0, 1] == 6.0
+
+def test_runtime_matrix_access_valid_indices():
+    source = """
+    matrix<2,2> A = [1,2;3,4];
+    int i = 2;
+    float x = A[i,2];
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    namespace = {}
+    exec(output, namespace)
+    assert namespace["x"] == 4.0
+
+def test_runtime_matrix_access_invalid_row(capsys):
+    source = """
+    matrix<2,2> A = [1,2;3,4];
+    int i = 3;
+    float x = A[i,1];
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    namespace = {}
+    with pytest.raises(SystemExit):
+        exec(output, namespace)
+    captured = capsys.readouterr()
+    assert "Runtime Error on line 4" in captured.out
+    assert "Matrix index out of bounds" in captured.out
+
+def test_runtime_matrix_access_invalid_column(capsys):
+    source = """
+    matrix<2,2> A = [1,2;3,4];
+    int i = 3;
+    float x = A[1,i];
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    namespace = {}
+    with pytest.raises(SystemExit):
+        exec(output, namespace)
+    captured = capsys.readouterr()
+    assert "Runtime Error on line 4" in captured.out
+    assert "Matrix index out of bounds" in captured.out
+
+def test_runtime_matrix_assignment_invalid_index(capsys):
+    source = """
+    matrix<2,2> A = [1,2;3,4];
+    int i = 3;
+    A[i,1] = 6.0;
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    namespace = {}
+    with pytest.raises(SystemExit):
+        exec(output, namespace)
+    captured = capsys.readouterr()
+    assert "Runtime Error on line 4" in captured.out
+    assert "Matrix index out of bounds" in captured.out
+
+def test_runtime_matrix_invalid_index_constant_index(capsys):
+    source = """
+    matrix<2,2> A = [1,2;3,4];
+    float x = A[3,1];
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    namespace = {}
+    with pytest.raises(SystemExit):
+        exec(output, namespace)
+    captured = capsys.readouterr()
+    assert "Runtime Error on line 3" in captured.out
+    assert "Matrix index out of bounds" in captured.out
+
+def test_runtime_singular_matrix_inverse(capsys):
+    source = """
+    matrix<2,2> A = [1,2;2,4];
+    matrix<2,2> B = inverse(A);
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    namespace = {}
+    with pytest.raises(SystemExit):
+        exec(output, namespace)
+    captured = capsys.readouterr()
+    assert "Runtime Error on line 3" in captured.out
+    assert "singular" in captured.out
