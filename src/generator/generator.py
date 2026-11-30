@@ -11,9 +11,49 @@ class Generator:
         self.output = []
         self.indent_level = 0
         self.variable_types = {}
+        self.uses_matrix_indexing = False
+        self.uses_inverse = False
 
         for statement in program.statements:
             self.generate_statement(statement)
+
+        body = self.output
+        self.output = [
+            "import numpy as np",
+            ""
+        ]
+
+        # validates both indices of matrix input
+        if self.uses_matrix_indexing:
+            helpers = [
+                "import numpy as np",
+                ""
+                "def _matlang_check_index(matrix, row, column, line):",
+                "    if not (1 <= row <= matrix.shape[0]) or not (1 <= column <= matrix.shape[1]):",
+                '        print(f"Runtime Error on line {line}: Matrix index out of bounds.")',
+                "        raise SystemExit(1)",
+                "",
+                "def _matlang_get(matrix, row, column, line):",
+                "    _matlang_check_index(matrix, row, column, line)",
+                "    return matrix[row - 1, column - 1]",
+                "",
+                "def _matlang_set(matrix, row, column, value, line):",
+                "    _matlang_check_index(matrix, row, column, line)",
+                "    matrix[row - 1, column - 1] = value",
+                ""
+            ]
+            self.output.extend(helpers)
+        if self.uses_inverse == True:
+            inverse_helper = [
+                "def _matlang_inverse(matrix, line):",
+                "    try:",
+                "        return np.linalg.inv(matrix)",
+                "    except np.linalg.LinAlgError:",
+                '        print(f"Runtime Error on line {line}: Matrix is singular and cannot be inverted.")',
+                "        raise SystemExit(1)",
+            ]
+            self.output.extend(inverse_helper)
+        self.output.extend(body)
 
         return "\n".join(self.output)
 
@@ -40,6 +80,14 @@ class Generator:
             return self.generate_unary(expression)
         elif isinstance(expression, nodes.BinaryExpr):
             return self.generate_binary(expression)
+        elif isinstance(expression, nodes.MatrixLiteralExpr):
+            return self.generate_matrix_literal(expression)
+        elif isinstance(expression, nodes.MatrixAccessExpr):
+            return self.generate_matrix_access(expression)
+        elif isinstance(expression, nodes.TransposeExpr):
+            return self.generate_transpose(expression)
+        elif isinstance(expression, nodes.CallExpr):
+            return self.generate_call(expression)
 
     def emit_line(self, code):
         self.output += ["\t" * self.indent_level + code]
@@ -71,10 +119,21 @@ class Generator:
         target = node.target
         value = self.generate_expression(node.value)
 
-        if isinstance(target, str) and isinstance(
+        if isinstance(target, nodes.MatrixAccessExpr):
+            self.uses_matrix_indexing = True
+            matrix = target.matrix_name
+            row = self.generate_expression(target.row_index)
+            column = self.generate_expression(target.column_index)
+            line = target.line
+            self.emit_line(
+                f"_matlang_set({matrix}, {row}, {column}, {value}, {line})"
+            )
+            return
+
+        elif isinstance(target, str) and isinstance(
             self.variable_types.get(target), MatrixType
         ):
-            value = (f"({value}).copy()")
+            value = (f"({value}).copy()")            
 
         self.emit_line(f"{target} = {value}")
 
@@ -153,11 +212,15 @@ class Generator:
         left = self.generate_expression(node.left_operand)
         operator = node.operator
         right = self.generate_expression(node.right_operand)
+        left_type = self.get_expression_type(node.left_operand)
+        right_type = self.get_expression_type(node.right_operand)
 
+        # matrix multiplication
+        if operator == "*" and isinstance(left_type, MatrixType) and isinstance(right_type, MatrixType):
+            return f"({left} @ {right})"
+
+        # integer division
         if operator == "/":
-            left_type = self.get_expression_type(node.left_operand)
-            right_type = self.get_expression_type(node.right_operand)
-
             if left_type == "int" and right_type == "int":
                 return f"((abs({left}) // abs({right})) * (1 if ({left}) * ({right}) >= 0 else -1))"
 
@@ -179,6 +242,30 @@ class Generator:
         elif isinstance(expression, nodes.VariableExpr):
             return self.variable_types.get(expression.identifier)
 
+        elif isinstance(expression, nodes.MatrixLiteralExpr):
+            return MatrixType(
+                len(expression.rows),
+                len(expression.rows[0])
+            )
+
+        elif isinstance(expression, nodes.MatrixAccessExpr):
+            return "float"
+
+        elif isinstance(expression, nodes.TransposeExpr):
+            operand_type = self.get_expression_type(expression.operand)
+            if isinstance(operand_type, MatrixType):
+                return MatrixType(operand_type.cols, operand_type.rows)
+
+        elif isinstance(expression, nodes.CallExpr):
+            argument_type = self.get_expression_type(expression.arguments[0])
+            if expression.function_name in ("rows", "cols", "toInt"):
+                return "int"
+            elif expression.function_name in ("determinant", "toFloat"):
+                return "float"
+            elif expression.function_name == "inverse":
+                if isinstance(argument_type, MatrixType):
+                    return MatrixType(argument_type.rows, argument_type.cols)
+
         elif isinstance(expression, nodes.UnaryExpr):
             return self.get_expression_type(expression.operand)
 
@@ -186,6 +273,17 @@ class Generator:
             left_type = self.get_expression_type(expression.left_operand)
             right_type = self.get_expression_type(expression.right_operand)
 
+            # matrix operations
+            if isinstance(left_type, MatrixType):
+                if isinstance(right_type, MatrixType):
+                    if expression.operator in ("+", "-"):
+                        return MatrixType(left_type.rows, left_type.cols)
+                    elif expression.operator == "*":
+                        return MatrixType(left_type.rows, right_type.cols)
+                elif expression.operator in ("*", "/"):
+                    return MatrixType(left_type.rows, left_type.cols)
+
+            # scalar operations
             if expression.operator == "/":
                 if left_type == "int" and right_type == "int":
                     return "int"
@@ -198,3 +296,48 @@ class Generator:
                 return "int"
 
         return None
+
+    def generate_matrix_literal(self, node):
+        rows = []
+        for row in node.rows:
+            elements = [
+                self.generate_expression(element)
+                for element in row
+            ]
+            rows.append(f"[{', '.join(elements)}]")
+        return f"np.array([{', '.join(rows)}], dtype=float)"
+
+    def generate_matrix_access(self, node):
+        self.uses_matrix_indexing = True
+        matrix = node.matrix_name
+        row = self.generate_expression(node.row_index)
+        column = self.generate_expression(node.column_index)
+        line = node.line
+        return f"_matlang_get({matrix}, {row}, {column}, {line})"
+
+    def generate_transpose(self, node):
+        operand = self.generate_expression(node.operand)
+        return f"({operand}).T"
+
+    def generate_call(self, node):
+        function_name = node.function_name
+        arguments = [
+            self.generate_expression(argument)
+            for argument in (node.arguments or [])
+        ]
+        argument = arguments[0]
+        if function_name == "rows":
+            return f"({argument}).shape[0]"
+        elif function_name == "cols":
+            return f"({argument}).shape[1]"
+        elif function_name == "determinant":
+            return f"np.linalg.det({argument})"
+        elif function_name == "inverse":
+            self.uses_inverse = True
+            return f"_matlang_inverse({argument}, {node.line})"
+        elif function_name == "toFloat":
+            return f"float({argument})"
+        elif function_name == "toInt":
+            return f"int({argument})"
+        else:
+            raise ValueError(f"Unknown function: {function_name}")
