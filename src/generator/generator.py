@@ -11,9 +11,31 @@ class Generator:
         self.output = []
         self.indent_level = 0
         self.variable_types = {}
+        self.uses_matrix_indexing = False
 
         for statement in program.statements:
             self.generate_statement(statement)
+
+        # validates both indices of matrix input
+        if self.uses_matrix_indexing:
+            helpers = [
+                "def _matlang_check_index(matrix, row, column, line):",
+                "    if not (1 <= row <= matrix.shape[0]) or not (1 <= column <= matrix.shape[1]):",
+                '        print(f"Runtime Error on line {line}: Matrix index out of bounds.")',
+                "        raise SystemExit(1)",
+                "",
+                "def _matlang_get(matrix, row, column, line):",
+                "    _matlang_check_index(matrix, row, column, line)",
+                "    return matrix[row - 1, column - 1]",
+                "",
+                "def _matlang_set(matrix, row, column, value, line):",
+                "    _matlang_check_index(matrix, row, column, line)",
+                "    matrix[row - 1, column - 1] = value",
+                ""
+            ]
+            self.output = helpers + self.output
+
+        
 
         return "\n".join(self.output)
 
@@ -80,7 +102,15 @@ class Generator:
         value = self.generate_expression(node.value)
 
         if isinstance(target, nodes.MatrixAccessExpr):
-            target = self.generate_matrix_access(target)
+            self.uses_matrix_indexing = True
+            matrix = target.matrix_name
+            row = self.generate_expression(target.row_index)
+            column = self.generate_expression(target.column_index)
+            line = target.line
+            self.emit_line(
+                f"_matlang_set({matrix}, {row}, {column}, {line})"
+            )
+            return
 
         elif isinstance(target, str) and isinstance(
             self.variable_types.get(target), MatrixType
@@ -260,10 +290,12 @@ class Generator:
         return f"np.array([{', '.join(rows)}], dtype=float)"
 
     def generate_matrix_access(self, node):
+        self.uses_matrix_indexing = True
         matrix = node.matrix_name
         row = self.generate_expression(node.row_index)
         column = self.generate_expression(node.column_index)
-        return f"{matrix}[({row}) - 1, ({column}) - 1]"
+        line = node.line
+        return f"_matlang_get({matrix}, {row}, {column}, {line})"
 
     def generate_transpose(self, node):
         operand = self.generate_expression(node.operand)

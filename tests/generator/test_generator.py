@@ -561,3 +561,38 @@ def test_generate_inverse_matrix_multiplication():
     generator = Generator()
     output = generator.generate(program)
     assert "C = ((np.linalg.inv(A) @ B)).copy()" in output
+
+def test_generate_matrix_access_uses_runtime_check():
+    source = """
+    matrix<2,2> A;
+    float x = A[1,2];
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    assert "_matlang_get(A, 1, 2," in output
+
+def test_generate_matrix_assignment_uses_runtime_check():
+    source = """
+    matrix<2,2> A;
+    float x = 6.0;
+    A[1,2] = x;
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    assignment = program.statements[2]
+    line = assignment.target.line
+    assert f"_matlang_set(A, 1, 2, x, {line})" in output
+
+def test_generate_matrix_runtime_helpers():
+    source = """
+    matrix<2,2> A;
+    """
+    program = Parser(lexer(source)).parse_program()
+    generator = Generator()
+    output = generator.generate(program)
+    assert "def _matlang_check_index(" in output
+    assert "def _matlang_get(" in output
+    assert "def _matlang_set(" in output
+    assert "raise SystemExit(1)" in output
