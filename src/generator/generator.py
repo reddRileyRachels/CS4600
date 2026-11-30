@@ -108,7 +108,7 @@ class Generator:
             column = self.generate_expression(target.column_index)
             line = target.line
             self.emit_line(
-                f"_matlang_set({matrix}, {row}, {column}, {line})"
+                f"_matlang_set({matrix}, {row}, {column}, {value}, {line})"
             )
             return
 

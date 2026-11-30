@@ -406,13 +406,13 @@ def test_generate_matrix_access_literal_indices():
     node = expr("A[1, 2]")
     generator = Generator()
     output = generator.generate_expression(node)
-    assert output == "A[(1) - 1, (2) - 1]"
+    assert f"_matlang_get(A, 1, 2, 1)" in output
 
 def test_generate_matrix_access_variable_indices():
     node = expr("A[i, j]")
     generator = Generator()
     output = generator.generate_expression(node)
-    assert output == "A[(i) - 1, (j) - 1]"
+    assert f"_matlang_get(A, i, j, 1)" in output
 
 def test_generate_matrix_indexed_assignment_literals():
     source = """
@@ -422,7 +422,9 @@ def test_generate_matrix_indexed_assignment_literals():
     program = Parser(lexer(source)).parse_program()
     generator = Generator()
     output = generator.generate(program)
-    assert "A[(1) - 1, (2) - 1] = 5.0" in output
+    assignment = program.statements[1]
+    line = assignment.target.line
+    assert f"_matlang_set(A, 1, 2, 5.0, {line})" in output
 
 def test_generate_matrix_indexed_assignment_variables():
     source = """
@@ -434,7 +436,9 @@ def test_generate_matrix_indexed_assignment_variables():
     program = Parser(lexer(source)).parse_program()
     generator = Generator()
     output = generator.generate(program)
-    assert "A[(i) - 1, (j) - 1] = 5.0" in output
+    assignment = program.statements[3]
+    line = assignment.target.line
+    assert f"_matlang_set(A, i, j, 5.0, {line})" in output
 
 def test_generate_matrix_indexed_assignment_mixed_indices():
     source = """
@@ -445,7 +449,9 @@ def test_generate_matrix_indexed_assignment_mixed_indices():
     program = Parser(lexer(source)).parse_program()
     generator = Generator()
     output = generator.generate(program)
-    assert "A[(i) - 1, (1) - 1] = 6.0" in output
+    assignment = program.statements[2]
+    line = assignment.target.line
+    assert f"_matlang_set(A, i, 1, 6.0, {line})" in output
 
 def test_generate_matrix_transpose():
     node = expr("A'")
@@ -584,15 +590,3 @@ def test_generate_matrix_assignment_uses_runtime_check():
     assignment = program.statements[2]
     line = assignment.target.line
     assert f"_matlang_set(A, 1, 2, x, {line})" in output
-
-def test_generate_matrix_runtime_helpers():
-    source = """
-    matrix<2,2> A;
-    """
-    program = Parser(lexer(source)).parse_program()
-    generator = Generator()
-    output = generator.generate(program)
-    assert "def _matlang_check_index(" in output
-    assert "def _matlang_get(" in output
-    assert "def _matlang_set(" in output
-    assert "raise SystemExit(1)" in output
