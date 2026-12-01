@@ -6,6 +6,7 @@ from src.generator.generator import Generator
 from src.semantic.type import IntType, MatrixType, FloatType
 
 
+
 def run(statements):
     code = Generator().generate(n.Program(statements))
     buf = io.StringIO()
@@ -44,7 +45,6 @@ def test_int_division_with_variables():
         n.DeclarationStmt(2, IntType(), "b", n.LiteralExpr(2, 2)),
         n.PrintStmt(3, [n.BinaryExpr(3, n.VariableExpr(3, "a"), "/", n.VariableExpr(3, "b"))]),
     ]
-    print(Generator().generate(n.Program(prog)))
     assert run(prog) == "-3\n"
 
 def test_block_shadowing():

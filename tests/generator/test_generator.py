@@ -1,5 +1,5 @@
 import pytest
-from src.generator.generator import Generator
+from src.generator.generator import Generator, IDIV_HELPER, FDIV_HELPER
 from src.ast import ast_node as nodes
 from src.parser.parser import Parser
 from src.lexer.lexer import lexer
@@ -49,22 +49,22 @@ def test_generate_binary_operators(operator, expected):
 def test_generate_integer_division():
     generator = Generator()
     expression = binary(literal(5), "/", literal(3))
-    assert generator.generate_expression(expression) == "((abs(5) // abs(3)) * (1 if (5) * (3) >= 0 else -1))"
+    assert generator.generate_expression(expression) == '_matlang_idiv(5, 3, 1)'
 
 def test_generate_integer_division_negative_result():
     generator = Generator()
     expression = binary(literal(-5), "/", literal(3))
-    assert generator.generate_expression(expression) == "((abs(-5) // abs(3)) * (1 if (-5) * (3) >= 0 else -1))"
+    assert generator.generate_expression(expression) == '_matlang_idiv(-5, 3, 1)'
 
 def test_generate_integer_division_negative_operands():
     generator = Generator()
     expression = binary(literal(-5), "/", literal(-3))
-    assert generator.generate_expression(expression) == "((abs(-5) // abs(-3)) * (1 if (-5) * (-3) >= 0 else -1))"
+    assert generator.generate_expression(expression) == '_matlang_idiv(-5, -3, 1)'
 
 def test_generate_float_division():
     generator = Generator()
     expression = binary(literal(5.0), "/", literal(3.0))
-    assert generator.generate_expression(expression) == "(5.0 / 3.0)"
+    assert generator.generate_expression(expression) == '_matlang_fdiv(5.0, 3.0)'
 
 def test_generate_binary_with_variables():
     generator = Generator()
@@ -88,7 +88,7 @@ def test_generate_print():
     generator = Generator()
     node = nodes.PrintStmt(1, [literal(5), variable("x")])
     generator.generate_print(node)
-    assert generator.output == ['print(5, x, sep="")']
+    assert generator.output == ['_matlang_print(5, x)']
 
 def test_generate_if():
     generator = Generator()
@@ -100,7 +100,7 @@ def test_generate_if():
     generator.generate_if(node)
     assert generator.output == [
         "if True:",
-        '\tprint(1, sep="")'
+        '\t_matlang_print(1)'
     ]
 
 def test_generate_if_else():
@@ -114,9 +114,9 @@ def test_generate_if_else():
     generator.generate_if(node)
     assert generator.output == [
         "if True:",
-        '\tprint(1, sep="")',
+        '\t_matlang_print(1)',
         "else:",
-        '\tprint(2, sep="")'
+        '\t_matlang_print(2)'
     ]
 
 def test_generate_empty_if():
@@ -171,7 +171,7 @@ def test_generate_while():
     generator.generate_while(node)
     assert generator.output == [
         "while True:",
-        '\tprint(1, sep="")'
+        '\t_matlang_print(1)'
     ]
 
 def test_generate_block():
@@ -183,7 +183,7 @@ def test_generate_block():
     generator.generate_block(node)
     assert generator.output == [
         "x = 1",
-        'print(x, sep="")'
+        '_matlang_print(x)'
     ]
 
 def test_increase_indent():
@@ -215,13 +215,13 @@ def test_generate_program():
         nodes.PrintStmt(1, [variable("x")])
     ])
     result = generator.generate(program)
-    assert 'x = 5\nprint(x, sep="")' in result
+    assert 'x = 5\n_matlang_print(x)' in result
 
 def test_generate_print_string():
     generator = Generator()
     node = nodes.PrintStmt(1, [literal("Hello")])
     generator.generate_print(node)
-    assert generator.output == ['print(\'Hello\', sep="")']
+    assert generator.output == ['_matlang_print(\'Hello\')']
 
 def test_generate_string_literal():
     generator = Generator()
@@ -282,7 +282,7 @@ def test_generate_resets_state():
     ])
     result = generator.generate(second_program)
 
-    assert 'print(10, sep="")' in result
+    assert '_matlang_print(10)' in result
     assert generator.variable_types == {}
     assert generator.indent_level == 0
 
@@ -292,12 +292,14 @@ def test_generate_resets_state():
     (5, -3, -1),
     (-5, -3, 1),
 ])
+
 def test_integer_division_runtime(left, right, expected):
     generator = Generator()
     expression = binary(literal(left), "/", literal(right))
     generated = generator.generate_expression(expression)
-    assert eval(generated) == expected
-
+    namespace = {}                                   # new
+    exec(IDIV_HELPER, namespace)                     # new: defines _matlang_idiv
+    assert eval(generated, namespace) == expected
 
 def test_matrix_declaration_copy():
     source = """
