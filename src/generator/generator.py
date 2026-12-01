@@ -193,8 +193,7 @@ class Generator:
             arguments_list += [generated]
 
         arguments_string = ", ".join(arguments_list)
-        self.uses_print = True
-        self.emit_line(f"_matlang_print({arguments_string})")
+        self.emit_line(f'print({arguments_string}, sep="")')
 
     def generate_if(self, node):
         condition = self.generate_expression(node.condition)
