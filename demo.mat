@@ -1,0 +1,52 @@
+// Scalar variables and arithmetic
+int x = 5;
+int y = 10;
+int sum = x + y;
+
+print("Sum = ", sum);
+
+// Float arithmetic
+float average = 15.0 / 2.0;
+print("Average = ", average);
+
+// Matrix declarations and literals
+matrix<2,2> A = [1, 2; 3, 4];
+matrix<2,2> B = [5, 6; 7, 8];
+
+// Matrix addition
+matrix<2,2> C = A + B;
+print("A + B:");
+print(C);
+
+// Matrix multiplication
+matrix<2,2> D = A * B;
+print("A * B:");
+print(D);
+
+// Scalar multiplication
+matrix<2,2> E = A * 2;
+print("A * 2:");
+print(E);
+
+// Matrix transpose
+matrix<2,2> T = A';
+print("Transpose of A:");
+print(T);
+
+// Matrix indexing (1-based)
+float element = A[2,1];
+print("A[2,1] = ", element);
+
+// Conditional
+if (sum) {
+    print("Sum is nonzero");
+} else {
+    print("Sum is zero");
+}
+
+// While loop
+int count = 3;
+while (count) {
+    print("Count = ", count);
+    count = count - 1;
+}

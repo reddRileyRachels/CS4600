@@ -75,8 +75,6 @@ class Generator:
         # validates both indices of matrix input
         if self.uses_matrix_indexing:
             helpers = [
-                "import numpy as np",
-                ""
                 "def _matlang_check_index(matrix, row, column, line):",
                 "    if not (1 <= row <= matrix.shape[0]) or not (1 <= column <= matrix.shape[1]):",
                 '        print(f"Runtime Error on line {line}: Matrix index out of bounds.")',
