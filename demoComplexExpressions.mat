@@ -1,0 +1,16 @@
+// COMPLEX EXPRESSION PARSING
+
+// Numerous Binary
+print(1 + 3 * 4 / 2);
+
+// Matrix Element assignment
+matrix<2,2> A = [1, 2; 3, 4];
+print(A);
+A[1,1] = 6;
+print(A);
+
+// Unary-Transpose-Multiplicative-Additive
+matrix<2,2> B = [1, 2; 3, 4];
+float C = 6.0;
+float D = 2.0;
+print("Unary-Transpose-Multiplicative-Additive: -B' * (C + D / 2.0) = ", -B' * (C + D / 2));
