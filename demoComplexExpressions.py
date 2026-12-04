@@ -43,6 +43,15 @@ def _matlang_print(*args):
 
 _matlang_print((1 + _matlang_idiv((3 * 4), 2, 4)))
 A = (np.array([[1, 2], [3, 4]], dtype=float)).copy()
-_matlang_print(A)
+_matlang_print('A = ', A)
 _matlang_set(A, 1, 1, 6.0, 9)
-_matlang_print(A)
+_matlang_print('After basic assignment: ', A)
+F = 2
+G = 3
+_matlang_set(A, (F - 1), (G + (4 - 6)), 1.0, 13)
+_matlang_print('After assignment with arithmetic: ', A)
+B = (np.array([[1, 2], [3, 4]], dtype=float)).copy()
+C = 6
+D = 2
+E = (C + _matlang_idiv(D, 2, 20))
+_matlang_print("Unary-Transpose-Multiplicative-Additive: -B' * (C + D / 2) = ", (-(B).T * float(E)))
