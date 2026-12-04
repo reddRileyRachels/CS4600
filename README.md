@@ -13,10 +13,11 @@ See Matlang language specifications in [MatlangSpec.pdf](MatlangSpec.pdf)
 
 ### Compiler
 
-* Pre Written Demo:    
+* Demos:    
     - Open terminal from the project directory
     - Run: ``` python main.py demo.mat ```
     - Run: ``` python demo.py ```   
+    - Run: ``` python main.py demoComplexExpressionsAndMatrices.mat ``` then ``` python demoComplexExpressionsAndMatrices.py ```
 
 * Write Your Own Matlang: 
     - Create a new file with the extension .mat and write the Matlang program inside 
